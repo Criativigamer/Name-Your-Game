@@ -1,8 +1,10 @@
 import express from 'express'
-import {createUser} from '../controller/conta.controller.js'
+import {createUser, signIn} from '../controller/conta.controller.js'
 const contaRouter = express.Router
 
-contaRouter.post('/', createUser)
+contaRouter.post('/createAcc', createUser)
+
+contaRouter.post('/', signIn)
 
 
 
