@@ -6,5 +6,6 @@ export async function pushUsers(userName, email, senha){
 }
 
 export async function userInServer(email, senha){
-    await db.(conta).values({email: email, senha: senha});
+    const userSearch = await db.select().from(conta).where(and(eq(conta.email, email), eq(conta.senha, senha))).limit(1);
+    userInServer = userSearch.length > 0;
 }
