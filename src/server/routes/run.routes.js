@@ -1,8 +1,8 @@
 import express from 'express'
-import {} from '../controller/run.controller.js'
+import {wave} from '../controller/run.controller.js'
 const runRouter = express.Router
 
-runRouter.post('/run', createUser)
+runRouter.det('/id:/run', wave)
 
 
 
