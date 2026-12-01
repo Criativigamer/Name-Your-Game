@@ -1,23 +1,20 @@
-import { npmVersion } from 'drizzle-orm/version'
-import {pushUsers} from '../repository/conta.repository.js'
-import {checkUser} from '../services/conta.services.js'
+import { registerUser, authenticate } from '../services/conta.services.js'
+import { sendError } from '../utils/http.js'
 
-export async function createUser(req, res){
-    try{
-        const { userName, email, senha } = req.body
-        const novoUsuario =  await pushUsers(userName, email, senha)
-        res.status(401).json(novoUsuario)
-    }catch(erro){
-        res.error(erro)
+export async function createUser(req, res) {
+    try {
+        const conta = await registerUser(req.body)
+        return res.status(201).json(conta)
+    } catch (err) {
+        return sendError(res, err)
     }
 }
 
-export async function signIn(req,res){
-    try{
-        const { email, senha } = req.body
-        const autenticate =  await checkUser(email, senha)
-        res.status(400)
-    }catch(erro){
-        res.error(erro)
+export async function signIn(req, res) {
+    try {
+        const conta = await authenticate(req.body)
+        return res.status(200).json(conta)
+    } catch (err) {
+        return sendError(res, err)
     }
 }

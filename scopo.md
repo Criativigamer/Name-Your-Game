@@ -107,11 +107,62 @@ protótipo schema: https://www.drawdb.app/editor/diagrams/6b574023-b903-41e2-a80
 ## Relações
 
 ```
-Conta
- └── Run (1:N)
-      ├── Personagem (1:3 por Run)
-      │    └── Skill (1:N)
-      ├── Inimigo (1:N, agrupados por tipo)
-           └── Skill (1:N)
- 
+C:.
+│   .env
+│   .gitignore
+│   CONTRIBUTING.md
+│   drizzle.config.js
+│   index.html
+│   package-lock.json
+│   package.json
+│   scopo.md
+│   
+└───src
+    ├───database
+    │   │   db.js
+    │   │   
+    │   └───schema
+    │           conta.js
+    │           inimigo.js
+    │           personagem.js
+    │           run.js
+    │           skill.js
+    │           
+    └───server
+        │   app.js
+        │   
+        ├───controller
+        │       conta.controller.js
+        │       enemy.controller.js
+        │       personagem.controller.js
+        │       run.controller.js
+        │       skill.controller.js
+        │       uploadNameImage.controller.js
+        │       
+        ├───repository
+        │       conta.repository.js
+        │       enemy.repository.js
+        │       personagem.repository.js
+        │       run.repository.js
+        │       skill.repository.js
+        │       uploadNameImage.repository.js
+        │       
+        ├───routes
+        │       conta.routes.js
+        │       enemy.routes.js
+        │       personagem.routes.js
+        │       run.routes.js
+        │       skill.routes.js
+        │       uploadNameImage.routes.js
+        │       
+        ├───services
+        │       conta.services.js
+        │       enemy.services.js
+        │       personagem.services.js
+        │       run.services.js
+        │       skill.services.js
+        │       uploadNameImage.services.js
+        │       
+        └───utils
+                http.js
 ```

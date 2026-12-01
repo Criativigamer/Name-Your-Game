@@ -1,9 +1,12 @@
 import express from 'express'
-import {} from '../controller/uploadNameImage.controller.js'
-const imageRouter = express.Router
+import {
+    updatePersonagem, createSkill, updateSkill
+} from '../controller/uploadNameImage.controller.js'
 
+const uploadNameImageRouter = express.Router()
 
+uploadNameImageRouter.put('/personagem/:id', updatePersonagem)
+uploadNameImageRouter.post('/skill', createSkill)
+uploadNameImageRouter.put('/skill/:id', updateSkill)
 
-
-
-export default imageRouter
+export default uploadNameImageRouter
