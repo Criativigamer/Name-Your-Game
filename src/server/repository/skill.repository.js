@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
-import { db } from '../database/db.js'
-import { skill } from '../schema/skill.js'
-import { inimigo } from '../schema/inimigo.js'
-import { run } from '../schema/run.js'
+import { db } from '../../database/db.js'
+import { skill } from '../../database/schema/skill.js'
+import { inimigo } from '../../database/schema/inimigo.js'
+import { run } from '../../database/schema/run.js'
 
 export async function findSkillsByPersonagem(personagemId) {
     return db.select().from(skill).where(eq(skill.personagem_id, personagemId))

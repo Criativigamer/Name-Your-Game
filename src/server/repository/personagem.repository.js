@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
-import { db } from '../database/db.js'
-import { personagem } from '../schema/personagem.js'
-import { run } from '../schema/run.js'
+import { db } from '../../database/db.js'
+import { personagem } from '../../database/schema/personagem.js'
+import { run } from '../../database/schema/run.js'
 
 export async function listPersonagensByRun(runId) {
     return db.select().from(personagem).where(eq(personagem.run_id, runId)).orderBy(personagem.id)
