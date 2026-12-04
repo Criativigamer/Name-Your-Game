@@ -14,22 +14,9 @@ export async function getSkill(req, res) {
     } catch (err) { return sendError(res, err) }
 }
 
-export async function createSkill(req, res) {
+export async function updateAparencia(req, res) {
     try {
-        return res.status(201).json(await service.createSkill(getContaId(req), req.body))
-    } catch (err) { return sendError(res, err) }
-}
-
-export async function updateSkill(req, res) {
-    try {
-        return res.json(await service.updateSkill(req.params.id, getContaId(req), req.body))
-    } catch (err) { return sendError(res, err) }
-}
-
-export async function deleteSkill(req, res) {
-    try {
-        await service.removeSkill(req.params.id, getContaId(req))
-        return res.status(204).send()
+        return res.json(await service.updateAparencia(req.params.id, getContaId(req), req.body, req.file))
     } catch (err) { return sendError(res, err) }
 }
 

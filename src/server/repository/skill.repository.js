@@ -17,18 +17,9 @@ export async function findSkillById(id) {
     return row ?? null
 }
 
-export async function insertSkill(data) {
-    const [row] = await db.insert(skill).values(data).returning()
-    return row
-}
-
 export async function updateSkillById(id, data) {
     const [row] = await db.update(skill).set(data).where(eq(skill.id, id)).returning()
     return row
-}
-
-export async function deleteSkillById(id) {
-    await db.delete(skill).where(eq(skill.id, id))
 }
 
 // Retorna { inimigo, conta_id } para checar o dono via run

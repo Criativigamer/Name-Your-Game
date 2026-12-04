@@ -1,15 +1,12 @@
 import express from 'express'
-import {
-    listSkills, getSkill, createSkill, updateSkill, deleteSkill, useSkill
-} from '../controller/skill.controller.js'
+import { listSkills, getSkill, updateAparencia, useSkill } from '../controller/skill.controller.js'
+import { uploadImagem } from '../utils/uploadImagem.js'
 
 const skillRouter = express.Router()
 
 skillRouter.get('/owner/:ownerType/:ownerId', listSkills)
 skillRouter.get('/:id', getSkill)
-skillRouter.post('/', createSkill)
-skillRouter.put('/:id', updateSkill)
-skillRouter.delete('/:id', deleteSkill)
+skillRouter.put('/:id/aparencia', uploadImagem, updateAparencia)
 skillRouter.post('/:id/use', useSkill)
 
 export default skillRouter

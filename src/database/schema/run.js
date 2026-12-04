@@ -1,4 +1,5 @@
-import { varchar, integer, date, pgTable, pgEnum, uuid } from 'drizzle-orm/pg-core'
+import { integer, date, pgTable, pgEnum, uuid } from 'drizzle-orm/pg-core'
+import { conta } from './conta.js'
 
 export const status = pgEnum('status', ['ativa', 'pausada', 'resetada'])
 

@@ -13,14 +13,8 @@ export async function getPersonagem(req, res) {
     } catch (err) { return sendError(res, err) }
 }
 
-export async function updatePersonagem(req, res) {
+export async function updateAparencia(req, res) {
     try {
-        return res.json(await service.updateProfile(req.params.id, getContaId(req), req.body))
-    } catch (err) { return sendError(res, err) }
-}
-
-export async function changeStats(req, res) {
-    try {
-        return res.json(await service.applyStats(req.params.id, getContaId(req), req.body))
+        return res.json(await service.updateAparencia(req.params.id, getContaId(req), req.body, req.file))
     } catch (err) { return sendError(res, err) }
 }

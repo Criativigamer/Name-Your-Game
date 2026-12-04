@@ -3,14 +3,20 @@ import { sendError, getContaId } from '../utils/http.js'
 
 export async function createEnemy(req, res) {
     try {
-        const resultado = await service.registerEnemy({ ...req.body, contaId: getContaId(req) })
-        return res.status(201).json(resultado)
+        const { runId, codigo } = req.body ?? {}
+        return res.status(201).json(await service.registerEnemy({ contaId: getContaId(req), runId, codigo }))
     } catch (err) { return sendError(res, err) }
 }
 
 export async function listEnemies(req, res) {
     try {
         return res.json(await service.listEnemies(req.params.runId, getContaId(req)))
+    } catch (err) { return sendError(res, err) }
+}
+
+export async function updateAparencia(req, res) {
+    try {
+        return res.json(await service.updateAparencia(req.params.id, getContaId(req), req.body, req.file))
     } catch (err) { return sendError(res, err) }
 }
 
