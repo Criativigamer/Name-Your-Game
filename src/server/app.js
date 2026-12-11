@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import express from 'express'
+import cors from 'cors'
 import contaRouter from './routes/conta.routes.js'
 import runRouter from './routes/run.routes.js'
 import enemyRouter from './routes/enemy.routes.js'
@@ -11,6 +12,10 @@ const app = express()
 
 app.disable('x-powered-by')
 app.use(express.json())
+app.use(cors({
+    origin: 'http://localhost:3001', // a origem exata do front
+    credentials: true,               // o front usa credentials: "include"
+}))
 
 // imagens enviadas pelos jogadores (nomes aleatórios; sem listagem de diretório)
 app.use('/uploads', express.static(UPLOAD_DIR, {
@@ -30,6 +35,6 @@ app.use((req, res) => res.status(404).json({ erro: 'Rota não encontrada' }))
 export default app
 
 if (process.env.NODE_ENV !== 'test') {
-    const PORT = process.env.PORT ?? 3000
+    const PORT = process.env.PORT ?? 3333
     app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`))
 }

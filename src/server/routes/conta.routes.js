@@ -3,8 +3,8 @@ import { createUser, signIn } from '../controller/conta.controller.js'
 
 const contaRouter = express.Router()
 
-contaRouter.post('/createAcc', createUser)
+contaRouter.post('/cadastro', createUser)
 
-contaRouter.post('/', signIn)
+contaRouter.post('/login', signIn)
 
 export default contaRouter
