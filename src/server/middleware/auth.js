@@ -1,14 +1,17 @@
-import jwt from 'jsonwebtoken'
+import { verificarToken } from '../utils/token.js'
 
-/** Exige login: valida o token Bearer e disponibiliza req.contaId para o controller. */
+/**
+ * Exige login. Lê "Authorization: Bearer <token>", valida e preenche req.contaId,
+ * que os controllers repassam aos services (é o que isola os dados entre contas, RF005).
+ * Responde 401: o front trata qualquer 401 como sessão expirada e leva ao /login.
+ */
 export function autenticar(req, res, next) {
     const [tipo, token] = (req.headers.authorization ?? '').split(' ')
     if (tipo !== 'Bearer' || !token) {
         return res.status(401).json({ erro: 'Faça login para continuar.' })
     }
     try {
-        const { contaId } = jwt.verify(token, process.env.JWT_SECRET)
-        req.contaId = contaId
+        req.contaId = verificarToken(token)
         next()
     } catch {
         res.status(401).json({ erro: 'Sessão expirada. Entre novamente.' })
