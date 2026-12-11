@@ -34,3 +34,39 @@ export async function updateAparencia(id, contaId, body, file) {
     })
     return viewPersonagem(row)
 }
+
+import { aplicarDano, gastarMp, recuperarMp, MP_REGEN_POR_RODADA } from '../utils/combate.js'
+import * as personagemRepository from '../repository/personagem.repository.js'
+
+// Cada função recebe o personagem ATUAL, grava o novo estado e devolve uma cópia
+// atualizada — quem chama continua trabalhando com valores em dia, sem reler o banco.
+
+/** Tira HP de um personagem. Retorna { personagem, danoCausado }. */
+export async function aplicarDanoAoPersonagem(alvo, dano, executor) {
+    const { hp, danoCausado } = aplicarDano(alvo, dano)
+    await personagemRepository.atualizarStatus(alvo.id, { hp, mp: alvo.mp }, executor)
+    return { personagem: { ...alvo, hp }, danoCausado }
+}
+
+/** Cobra o custo de MP de uma skill. Lança erro se não houver MP suficiente. */
+export async function gastarMpDoPersonagem(ator, custo, executor) {
+    const mp = gastarMp(ator, custo)
+    await personagemRepository.atualizarStatus(ator.id, { hp: ator.hp, mp }, executor)
+    return { ...ator, mp }
+}
+
+/** Fim da rodada: cada personagem vivo recupera MP. Só grava quem realmente mudou. */
+export async function recuperarMpDosPersonagens(personagens, executor, quantidade = MP_REGEN_POR_RODADA) {
+    const atualizados = []
+    for (const p of personagens) {
+        const mp = recuperarMp(p, quantidade)
+        if (mp !== p.mp) await personagemRepository.atualizarStatus(p.id, { hp: p.hp, mp }, executor)
+        atualizados.push({ ...p, mp })
+    }
+    return atualizados
+}
+
+/** UC006 — chame dentro do resetar da run: HP e MP voltam ao máximo. */
+export async function restaurarStatusDaRun(runId, executor) {
+    return personagemRepository.restaurarStatusDaRun(runId, executor)
+}

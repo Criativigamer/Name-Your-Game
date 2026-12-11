@@ -51,3 +51,36 @@ export async function nextTurn(req, res) {
 //         res.error(erro)
 //     }
 // }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Traduz erros do service em resposta HTTP: { erro } é o campo que o api.js do front lê. */
+function responderErro(res, e) {
+    if (e.status) return res.status(e.status).json({ erro: e.message })
+    console.error(e)
+    return res.status(500).json({ erro: 'Erro interno do servidor.' })
+}
+
+/** GET /runs/:id — estado completo da run. */
+export async function obter(req, res) {
+    try {
+        if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Run não encontrada.' })
+        res.json(await runService.obterRun(req.contaId, req.params.id))
+    } catch (e) {
+        responderErro(res, e)
+    }
+}
+
+/** POST /runs/:id/turno — body { personagemId, skillId }; resposta { run, eventos }. */
+export async function jogarTurno(req, res) {
+    try {
+        const { personagemId, skillId } = req.body ?? {}
+        if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Run não encontrada.' })
+        if (!UUID.test(personagemId ?? '') || !UUID.test(skillId ?? '')) {
+            return res.status(400).json({ erro: 'Informe personagemId e skillId válidos.' })
+        }
+        res.json(await runService.jogarTurno(req.contaId, req.params.id, { personagemId, skillId }))
+    } catch (e) {
+        responderErro(res, e)
+    }
+}

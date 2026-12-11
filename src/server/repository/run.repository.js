@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm'
+import { eq, and, inArray } from 'drizzle-orm'
 import { db } from '../../database/db.js'
 import { run } from '../../database/schema/run.js'
 import { personagem } from '../../database/schema/personagem.js'
@@ -71,4 +71,30 @@ export async function resetRunData(runId) {
         db.update(personagem).set(padrao).where(eq(personagem.run_id, runId)),
         db.update(run).set({ status: 'resetada', turnoAtual: 0 }).where(eq(run.id, runId))
     ])
+}
+
+/**
+ * Busca a run SOMENTE se pertencer à conta (RF005: nada vaza entre contas).
+ * travar: true faz SELECT ... FOR UPDATE, então duas jogadas simultâneas da mesma
+ * run (duas abas) são executadas uma depois da outra, nunca ao mesmo tempo.
+ */
+export async function buscarRunDaConta(runId, contaId, { executor = db, travar = false } = {}) {
+    let consulta = executor
+        .select()
+        .from(run)
+        .where(and(eq(run.id, runId), eq(run.conta_id, contaId)))
+    if (travar) consulta = consulta.for('update')
+    const [linha] = await consulta
+    return linha ?? null
+}
+
+/** Busca a run pelo id, sem checar a conta (use só depois de já ter autorizado). */
+export async function buscarRunPorId(runId, executor = db) {
+    const [linha] = await executor.select().from(run).where(eq(run.id, runId))
+    return linha ?? null
+}
+
+/** Grava o novo contador de turno da run. */
+export async function atualizarTurno(runId, turnoAtual, executor = db) {
+    await executor.update(run).set({ turnoAtual }).where(eq(run.id, runId))
 }

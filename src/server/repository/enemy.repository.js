@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { db } from '../../database/db.js'
 import { inimigo } from '../../database/schema/inimigo.js'
 import { run } from '../../database/schema/run.js'
@@ -37,3 +37,8 @@ export async function findSkillsByInimigo(inimigoId) {
 export async function insertSkills(lista) {
     return db.insert(skill).values(lista).returning()
 } 
+
+/** Lista os inimigos da run (o front usa o primeiro). */
+export async function buscarInimigosDaRun(runId, executor = db) {
+    return executor.select().from(inimigo).where(eq(inimigo.run_id, runId)).orderBy(asc(inimigo.id))
+}
