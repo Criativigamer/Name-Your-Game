@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, or } from 'drizzle-orm'
 import { db } from '../../database/db.js'
 import { skill } from '../../database/schema/skill.js'
 import { inimigo } from '../../database/schema/inimigo.js'
@@ -17,18 +17,9 @@ export async function findSkillById(id) {
     return row ?? null
 }
 
-export async function insertSkill(data) {
-    const [row] = await db.insert(skill).values(data).returning()
-    return row
-}
-
 export async function updateSkillById(id, data) {
     const [row] = await db.update(skill).set(data).where(eq(skill.id, id)).returning()
     return row
-}
-
-export async function deleteSkillById(id) {
-    await db.delete(skill).where(eq(skill.id, id))
 }
 
 // Retorna { inimigo, conta_id } para checar o dono via run
@@ -40,4 +31,25 @@ export async function findInimigoComConta(id) {
         .where(eq(inimigo.id, id))
         .limit(1)
     return row ?? null
+}
+
+/**
+ * Busca de uma vez as skills de vários personagens e/ou inimigos
+ * (evita uma consulta por personagem). Ordenadas por `ordem`.
+ */
+export async function buscarSkillsDosDonos({ personagemIds = [], inimigoIds = [] }, executor = db) {
+    const condicoes = []
+    if (personagemIds.length > 0) condicoes.push(inArray(skill.personagem_id, personagemIds))
+    if (inimigoIds.length > 0) condicoes.push(inArray(skill.inimigo_id, inimigoIds))
+    if (condicoes.length === 0) return []
+    return executor.select().from(skill).where(or(...condicoes)).orderBy(asc(skill.ordem))
+}
+
+/** Busca a skill só se ela pertencer ao personagem informado (impede usar skill alheia). */
+export async function buscarSkillDoPersonagem(skillId, personagemId, executor = db) {
+    const [linha] = await executor
+        .select()
+        .from(skill)
+        .where(and(eq(skill.id, skillId), eq(skill.personagem_id, personagemId)))
+    return linha ?? null
 }

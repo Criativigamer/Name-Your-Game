@@ -1,12 +1,11 @@
 import {
-    findSkillsByPersonagem, findSkillsByInimigo, findSkillById, insertSkill,
-    updateSkillById, deleteSkillById, findInimigoComConta
+    findSkillsByPersonagem, findSkillsByInimigo, findSkillById, updateSkillById, findInimigoComConta
 } from '../repository/skill.repository.js'
 import { findPersonagemComConta, updatePersonagemById } from '../repository/personagem.repository.js'
-import { httpError, pick } from '../utils/http.js'
+import { httpError } from '../utils/http.js'
+import { aplicarAparencia, viewSkill } from '../utils/aparencia.js'
 
 const TIPOS = ['personagem', 'inimigo']
-const CAMPOS = ['nome', 'img', 'dmg', 'cost', 'descricao']
 
 // Garante que o personagem/inimigo dono pertence à conta; devolve o dono
 async function assertDono(ownerType, ownerId, contaId) {
@@ -30,50 +29,25 @@ async function loadOwned(id, contaId) {
     return { skill, ownerType, dono }
 }
 
-function validarNumeros(dados) {
-    for (const campo of ['dmg', 'cost']) {
-        const v = dados[campo]
-        if (v !== undefined && v !== null && (!Number.isInteger(v) || v < 0)) {
-            throw httpError(400, `${campo} deve ser um inteiro >= 0`)
-        }
-    }
-}
-
 export async function listByOwner(ownerType, ownerId, contaId) {
     await assertDono(ownerType, ownerId, contaId)
-    return ownerType === 'personagem' ? findSkillsByPersonagem(ownerId) : findSkillsByInimigo(ownerId)
+    const lista = ownerType === 'personagem'
+        ? await findSkillsByPersonagem(ownerId)
+        : await findSkillsByInimigo(ownerId)
+    return lista.map(viewSkill)
 }
 
 export async function getSkill(id, contaId) {
-    return (await loadOwned(id, contaId)).skill
+    return viewSkill((await loadOwned(id, contaId)).skill)
 }
 
-// RF001: skill com nome e imagem enviados pelo jogador
-export async function createSkill(contaId, { ownerType, ownerId, ...resto } = {}) {
-    if (!ownerId) throw httpError(400, 'ownerId é obrigatório')
-    const dados = pick(resto, CAMPOS)
-    if (!dados.nome || !dados.img) throw httpError(400, 'Skill exige nome e img')
-    validarNumeros(dados)
-
-    await assertDono(ownerType, ownerId, contaId)
-    return insertSkill({
-        ...dados,
-        personagem_id: ownerType === 'personagem' ? ownerId : null,
-        inimigo_id: ownerType === 'inimigo' ? ownerId : null
+// Pop-up de nome + imagem da skill (dmg/cost/descrição são fixos do catálogo)
+export async function updateAparencia(id, contaId, body, file) {
+    const { skill } = await loadOwned(id, contaId)
+    const row = await aplicarAparencia({
+        contaId, atual: skill, body, file, gravar: (dados) => updateSkillById(id, dados)
     })
-}
-
-export async function updateSkill(id, contaId, body) {
-    await loadOwned(id, contaId)
-    const dados = pick(body, CAMPOS)
-    if (Object.keys(dados).length === 0) throw httpError(400, 'Nada para atualizar')
-    validarNumeros(dados)
-    return updateSkillById(id, dados)
-}
-
-export async function removeSkill(id, contaId) {
-    await loadOwned(id, contaId)
-    await deleteSkillById(id)
+    return viewSkill(row)
 }
 
 // Personagem usa a skill: confere hp/mp, desconta o custo e devolve o dano
@@ -86,5 +60,5 @@ export async function useSkill(id, contaId) {
     if (dono.mp < custo) throw httpError(409, 'MP insuficiente')
 
     const atualizado = await updatePersonagemById(dono.id, { mp: dono.mp - custo })
-    return { skill: skill.nome, dmg: skill.dmg ?? 0, custo, mpRestante: atualizado.mp }
+    return { skill: viewSkill(skill).nome, dmg: skill.dmg ?? 0, custo, mpRestante: atualizado.mp }
 }

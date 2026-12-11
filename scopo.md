@@ -113,10 +113,15 @@ C:.
 │   CONTRIBUTING.md
 │   drizzle.config.js
 │   index.html
+│   jest.config.js
 │   package-lock.json
 │   package.json
 │   scopo.md
 │   
+├───uploads
+│   └───<contaId>
+│           <uuid>.png | .jpg | .gif | .webp
+│
 └───src
     ├───database
     │   │   db.js
@@ -131,13 +136,18 @@ C:.
     └───server
         │   app.js
         │   
+        ├───catalog
+        │       index.js
+        │       inimigos.js
+        │       personagens.js
+        │       skills.js
+        │       
         ├───controller
         │       conta.controller.js
         │       enemy.controller.js
         │       personagem.controller.js
         │       run.controller.js
         │       skill.controller.js
-        │       uploadNameImage.controller.js
         │       
         ├───repository
         │       conta.repository.js
@@ -145,7 +155,6 @@ C:.
         │       personagem.repository.js
         │       run.repository.js
         │       skill.repository.js
-        │       uploadNameImage.repository.js
         │       
         ├───routes
         │       conta.routes.js
@@ -153,7 +162,6 @@ C:.
         │       personagem.routes.js
         │       run.routes.js
         │       skill.routes.js
-        │       uploadNameImage.routes.js
         │       
         ├───services
         │       conta.services.js
@@ -161,8 +169,25 @@ C:.
         │       personagem.services.js
         │       run.services.js
         │       skill.services.js
-        │       uploadNameImage.services.js
         │       
-        └───utils
-                http.js
+        ├───utils
+        │       aparencia.js
+        │       http.js
+        │       imagem.js
+        │       uploadImagem.js
+        │       
+        └───__tests__
+            │       catalog.test.js
+            │       
+            │       api.test.js
+            │       
+            │       conta.services.test.js
+            │       enemy.services.test.js
+            │       personagem.services.test.js
+            │       run.services.test.js
+            │       skill.services.test.js
+            │       
+                    aparencia.test.js
+                    http.test.js
+                    imagem.test.js
 ```

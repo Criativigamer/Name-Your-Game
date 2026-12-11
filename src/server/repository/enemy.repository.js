@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { db } from '../../database/db.js'
 import { inimigo } from '../../database/schema/inimigo.js'
 import { run } from '../../database/schema/run.js'
@@ -14,13 +14,18 @@ export async function findInimigoById(id) {
     return row ?? null
 }
 
-// Procura um inimigo do mesmo tipo em qualquer run da conta (RF003)
-export async function findInimigoByTipoAndConta(contaId, tipo) {
+export async function updateInimigoById(id, data) {
+    const [row] = await db.update(inimigo).set(data).where(eq(inimigo.id, id)).returning()
+    return row
+}
+
+// Modelo de personalização (RF003): inimigo já personalizado do mesmo tipo em qualquer run da conta
+export async function findInimigoByCodigoAndConta(contaId, codigo) {
     const [row] = await db
         .select({ i: inimigo })
         .from(inimigo)
         .innerJoin(run, eq(inimigo.run_id, run.id))
-        .where(and(eq(run.conta_id, contaId), eq(inimigo.tipo, tipo)))
+        .where(and(eq(run.conta_id, contaId), eq(inimigo.codigo, codigo), eq(inimigo.personalizado, true)))
         .limit(1)
     return row?.i ?? null
 }
@@ -31,4 +36,9 @@ export async function findSkillsByInimigo(inimigoId) {
 
 export async function insertSkills(lista) {
     return db.insert(skill).values(lista).returning()
+} 
+
+/** Lista os inimigos da run (o front usa o primeiro). */
+export async function buscarInimigosDaRun(runId, executor = db) {
+    return executor.select().from(inimigo).where(eq(inimigo.run_id, runId)).orderBy(asc(inimigo.id))
 }
