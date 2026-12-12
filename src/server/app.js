@@ -13,7 +13,7 @@ const app = express()
 app.disable('x-powered-by')
 app.use(express.json())
 app.use(cors({
-    origin: 'http://localhost:3001', // a origem exata do front
+    origin: 'http://localhost:3000', // a origem exata do front
     credentials: true,               // o front usa credentials: "include"
 }))
 

@@ -15,13 +15,15 @@ function verificarSenha(senha, armazenada) {
 }
 
 export async function registerUser({ userName, email, senha } = {}) {
+    const { userName, email, senha } = body ?? {}
     if (!userName || !email || !senha) throw httpError(400, 'userName, email e senha são obrigatórios')
     if (senha.length < 6) throw httpError(400, 'A senha precisa ter ao menos 6 caracteres')
 
     const existente = await findContaByEmail(email)
     if (existente) throw httpError(409, 'E-mail já cadastrado')
 
-    return insertConta({ userName, email, senha: hashSenha(senha) })
+    const nova = await insertConta({ userName, email, senha: hashSenha(senha) })
+    return { id: nova.id, userName: nova.userName, email: nova.email }
 }
 
 export async function authenticate({ email, senha } = {}) {

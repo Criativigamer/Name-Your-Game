@@ -4,8 +4,10 @@ import { sendError } from '../utils/http.js'
 export async function createUser(req, res) {
     try {
         const conta = await registerUser(req.body)
+        console.log('body:', req.body, '| content-type:', req.headers['content-type'])
         return res.status(201).json(conta)
     } catch (err) {
+        console.log('body:', req.body, '| content-type:', req.headers['content-type'])
         return sendError(res, err)
     }
 }
