@@ -14,25 +14,107 @@ import {
     gastarMpDoPersonagem,
     recuperarMpDosPersonagens,
 } from './personagem.services.js'
+import { randomUUID } from 'node:crypto'
+import { PERSONAGENS, INIMIGOS, montarSkill, getPersonagemBase, getInimigoBase, getSkillBase } from '../catalog/index.js'
 
 /** Cria um erro que o controller converte em resposta HTTP com este status. */
 function erroHttp(status, mensagem) {
     return Object.assign(new Error(mensagem), { status })
 }
 
+/** Usa o valor personalizado do jogador; se ele não existir (null), cai no padrão do catálogo. */
+function aplicarPadrao(valor, padrao) {
+    return valor ?? padrao ?? null
+}
+
 /** Remove campos internos de uma skill e entrega só o que o front usa. */
+/** Remove campos internos de uma skill e aplica o padrão do catálogo. */
 function serializarSkill(s) {
-    return { id: s.id, nome: s.nome, img: s.img, dmg: s.dmg, cost: s.cost, descricao: s.descricao }
+    const base = getSkillBase(s.codigo)
+    return {
+        id: s.id,
+        nome: aplicarPadrao(s.nome, base?.nome_padrao),
+        img: aplicarPadrao(s.img, base?.img_padrao),
+        dmg: s.dmg ?? base?.dmg ?? null,
+        cost: s.cost ?? base?.cost ?? null,
+        descricao: s.descricao ?? base?.descricao ?? null,
+    }
 }
 
 /**
- * Monta o JSON que o frontend espera de GET /runs/:id e de POST /runs/:id/turno:
- * { id, status, iniciadaEm, turnoAtual, turno, resultado, personagens: [...], inimigo }
- * com as skills aninhadas em cada personagem/inimigo.
+ * UC004 — cria uma run nova com os 3 personagens, 1 inimigo e as skills do catálogo.
+ * Nomes e imagens começam nulos (= padrão do catálogo); o jogador personaliza depois.
+ * Retorna o estado completo da run (mesmo formato de GET /runs/:id).
+ */
+export async function createRun(contaId) {
+    if (!contaId) throw erroHttp(401, 'Conta não identificada.')
+
+    const runId = randomUUID()
+    const personagens = []
+    const inimigos = []
+    const skills = []
+
+    for (const base of PERSONAGENS) {
+        const id = randomUUID()
+        personagens.push({
+            id,
+            run_id: runId,
+            codigo: base.codigo,
+            nome: null,
+            img_idle: null,
+            img_act: null,
+            img_down: null,
+            hp: base.hp,
+            hpMax: base.hp,
+            mp: base.mp,
+            mpMax: base.mp,
+            personalizado: false,
+        })
+        base.skills.forEach((codigoSkill, i) => {
+            skills.push(montarSkill(codigoSkill, { personagem_id: id, ordem: i }))
+        })
+    }
+
+    const baseInimigo = INIMIGOS[0]
+    const inimigoId = randomUUID()
+    inimigos.push({
+        id: inimigoId,
+        run_id: runId,
+        codigo: baseInimigo.codigo,
+        tipo: baseInimigo.codigo,
+        nome: null,
+        img_idle: null,
+        img_act: null,
+        personalizado: false,
+    })
+    baseInimigo.skills.forEach((codigoSkill, i) => {
+        skills.push(montarSkill(codigoSkill, { inimigo_id: inimigoId, ordem: i }))
+    })
+
+    await runRepository.insertRunCompleta({
+        run: {
+            id: runId,
+            conta_id: contaId,
+            status: 'ativa',
+            iniciadaEM: new Date().toISOString().slice(0, 10),
+            turnoAtual: 0,
+        },
+        personagens,
+        inimigos,
+        skills,
+    })
+
+    return montarEstadoDaRun(runId)
+}
+
+/**
+ * Monta o JSON que o front espera de GET /runs/:id e POST /runs/:id/turno.
+ * Campos personalizados pelo jogador têm prioridade; o resto vem do catálogo.
  */
 export function serializarRun({ run, personagens, inimigos, skills }) {
     const skillsDe = (campo, id) => skills.filter((s) => s[campo] === id).map(serializarSkill)
     const [inimigo] = inimigos
+
     return {
         id: run.id,
         status: run.status,
@@ -40,29 +122,41 @@ export function serializarRun({ run, personagens, inimigos, skills }) {
         turnoAtual: run.turnoAtual,
         turno: turnoDe(run.turnoAtual),
         resultado: resultadoDaRun(personagens),
-        personagens: personagens.map((p) => ({
-            id: p.id,
-            nome: p.nome,
-            img_idle: p.img_idle,
-            img_act: p.img_act,
-            img_down: p.img_down,
-            hp: p.hp,
-            hpMax: p.hpMax,
-            mp: p.mp,
-            mpMax: p.mpMax,
-            skills: skillsDe('personagem_id', p.id),
-        })),
+        personagens: personagens.map((p) => {
+            const base = getPersonagemBase(p.codigo)
+            const imgIdle = aplicarPadrao(p.img_idle, base?.img_padrao)
+            return {
+                id: p.id,
+                nome: aplicarPadrao(p.nome, base?.nome_padrao),
+                img_idle: imgIdle,
+                img_act: aplicarPadrao(p.img_act, imgIdle),
+                img_down: aplicarPadrao(p.img_down, imgIdle),
+                hp: p.hp,
+                hpMax: p.hpMax,
+                mp: p.mp,
+                mpMax: p.mpMax,
+                skills: skillsDe('personagem_id', p.id),
+            }
+        }),
         inimigo: inimigo
-            ? {
-                  id: inimigo.id,
-                  nome: inimigo.nome,
-                  img_idle: inimigo.img_idle,
-                  img_act: inimigo.img_act,
-                  tipo: inimigo.tipo,
-                  skills: skillsDe('inimigo_id', inimigo.id),
-              }
+            ? (() => {
+                  const base = getInimigoBase(inimigo.codigo)
+                  const imgIdle = aplicarPadrao(inimigo.img_idle, base?.img_padrao)
+                  return {
+                      id: inimigo.id,
+                      nome: aplicarPadrao(inimigo.nome, base?.nome_padrao),
+                      img_idle: imgIdle,
+                      img_act: aplicarPadrao(inimigo.img_act, imgIdle),
+                      tipo: inimigo.tipo,
+                      skills: skillsDe('inimigo_id', inimigo.id),
+                  }
+              })()
             : null,
     }
+}
+
+export async function listRuns(contaId) {
+    return runRepository.findRunsByConta(contaId)
 }
 
 /** Lê run + personagens + inimigo + skills e devolve o estado já serializado. */

@@ -7,6 +7,7 @@ import enemyRouter from './routes/enemy.routes.js'
 import personagemRouter from './routes/personagem.routes.js'
 import skillRouter from './routes/skill.routes.js'
 import { UPLOAD_DIR } from './utils/imagem.js'
+import { autenticar } from './middleware/auth.js'
 
 const app = express()
 
@@ -17,6 +18,8 @@ app.use(cors({
     credentials: true,               // o front usa credentials: "include"
 }))
 
+
+
 // imagens enviadas pelos jogadores (nomes aleatórios; sem listagem de diretório)
 app.use('/uploads', express.static(UPLOAD_DIR, {
     dotfiles: 'deny',
@@ -25,6 +28,7 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
 }))
 
 app.use('/conta', contaRouter)
+app.use('/run', autenticar)   // antes do router
 app.use('/run', runRouter)
 app.use('/enemy', enemyRouter)
 app.use('/personagem', personagemRouter)

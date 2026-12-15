@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { insertConta, findContaByEmail } from '../repository/conta.repository.js'
 import { httpError } from '../utils/http.js'
+import { gerarToken } from '../utils/token.js'
 
 function hashSenha(senha) {
     const salt = randomBytes(16).toString('hex')
@@ -15,7 +16,6 @@ function verificarSenha(senha, armazenada) {
 }
 
 export async function registerUser({ userName, email, senha } = {}) {
-    const { userName, email, senha } = body ?? {}
     if (!userName || !email || !senha) throw httpError(400, 'userName, email e senha são obrigatórios')
     if (senha.length < 6) throw httpError(400, 'A senha precisa ter ao menos 6 caracteres')
 
@@ -32,5 +32,8 @@ export async function authenticate({ email, senha } = {}) {
     const conta = await findContaByEmail(email)
     if (!conta || !verificarSenha(senha, conta.senha)) throw httpError(401, 'Credenciais inválidas')
 
-    return { id: conta.id, userName: conta.userName, email: conta.email }
+    return {
+        conta: { id: conta.id, userName: conta.userName, email: conta.email },
+        token: gerarToken(conta.id),
+    }
 }

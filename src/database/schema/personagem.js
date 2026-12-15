@@ -5,10 +5,10 @@ import { run } from './run.js'
 export const personagem = pgTable('personagem', {
     id: uuid().primaryKey().defaultRandom().notNull(),
     run_id: uuid().references(() => run.id).notNull(),
-    nome: varchar({ length: 255 }).notNull(),
-    img_idle: varchar({ length: 255 }).notNull(),
-    img_act: varchar({ length: 255 }).notNull(),
-    img_down: varchar({ length: 255 }).notNull(),
+    nome: varchar({ length: 255 }),
+    img_idle: varchar({ length: 255 }),
+    img_act: varchar({ length: 255 }),
+    img_down: varchar({ length: 255 }),
     // posição na tela (zigue-zague) — sem isso a ordem dos 3 personagens varia a cada consulta
     ordem: integer().notNull().default(0),
     // hp/mp atuais; hpMax/mpMax são os tetos que a BarraStatus do front exibe como "atual/máximo"

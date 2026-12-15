@@ -13,7 +13,8 @@ export const skill = pgTable('skill', {
     cost: integer(),
     descricao: varchar({ length: 255 }),
     personagem_id: uuid().references(() => personagem.id),
-    inimigo_id: uuid().references(() => inimigo.id)
+    inimigo_id: uuid().references(() => inimigo.id),
+    ordem: integer().notNull().default(0),
 }, (t) => [
     check('skill_dono_check', sql`num_nonnulls(${t.personagem_id}, ${t.inimigo_id}) = 1`),
     unique('skill_personagem_codigo_uq').on(t.personagem_id, t.codigo),

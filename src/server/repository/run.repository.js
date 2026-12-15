@@ -10,6 +10,21 @@ export async function insertRun(data) {
     return row
 }
 
+/**
+ * UC004 — grava run, personagens, inimigos e skills de uma vez (atômico via batch).
+ * A ordem importa: as FKs exigem run → personagens/inimigos → skills.
+ * Retorna a run criada.
+ */
+export async function insertRunCompleta({ run: dadosRun, personagens, inimigos, skills }) {
+    const [[novaRun]] = await db.batch([
+        db.insert(run).values(dadosRun).returning(),
+        db.insert(personagem).values(personagens),
+        db.insert(inimigo).values(inimigos),
+        db.insert(skill).values(skills),
+    ])
+    return novaRun
+}
+
 export async function insertPersonagens(lista) {
     return db.insert(personagem).values(lista).returning()
 }

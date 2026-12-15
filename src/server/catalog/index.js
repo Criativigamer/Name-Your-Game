@@ -17,6 +17,6 @@ export function montarSkill(codigo, dono) {
     const b = getSkillBase(codigo)
     return {
         codigo, dmg: b.dmg, cost: b.cost, descricao: b.descricao,
-        nome: null, img: null, personalizado: false, ...dono
+        nome: null, img: null, personalizado: false, ordem: 0, ...dono
     }
 }

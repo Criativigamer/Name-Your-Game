@@ -3,6 +3,7 @@ import { sendError, getContaId } from '../utils/http.js'
 
 export async function startRun(req, res) {
     try {
+        console.log('contaId:', getContaId(req), '| auth:', req.headers.authorization?.slice(0, 20))
         return res.status(201).json(await service.createRun(getContaId(req)))
     } catch (err) { return sendError(res, err) }
 }
@@ -65,7 +66,7 @@ function responderErro(res, e) {
 export async function obter(req, res) {
     try {
         if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Run não encontrada.' })
-        res.json(await runService.obterRun(req.contaId, req.params.id))
+        res.json(await service.obterRun(req.contaId, req.params.id))
     } catch (e) {
         responderErro(res, e)
     }
@@ -79,7 +80,7 @@ export async function jogarTurno(req, res) {
         if (!UUID.test(personagemId ?? '') || !UUID.test(skillId ?? '')) {
             return res.status(400).json({ erro: 'Informe personagemId e skillId válidos.' })
         }
-        res.json(await runService.jogarTurno(req.contaId, req.params.id, { personagemId, skillId }))
+        res.json(await service.jogarTurno(req.contaId, req.params.id, { personagemId, skillId }))
     } catch (e) {
         responderErro(res, e)
     }

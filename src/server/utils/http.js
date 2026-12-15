@@ -17,5 +17,5 @@ export function pick(obj = {}, keys) {
 
 // TEMPORÁRIO: id da conta vindo do body/query até existir middleware de autenticação
 export function getContaId(req) {
-    return req.body?.contaId ?? req.query?.contaId
+    return req.contaId ?? null
 }
