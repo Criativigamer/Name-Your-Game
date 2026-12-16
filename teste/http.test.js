@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals'
-import { httpError, sendError, pick, getContaId } from '../../utils/http.js'
+import { httpError, sendError, pick, getContaId, isUuid } from '../src/server/utils/http.js'
 
 function mockRes() {
     const res = {}
@@ -49,13 +49,15 @@ describe('pick (proteção contra mass assignment)', () => {
     })
 })
 
-describe('getContaId', () => {
-    test('prioriza body, depois query', () => {
-        expect(getContaId({ body: { contaId: 'b' }, query: { contaId: 'q' } })).toBe('b')
-        expect(getContaId({ body: {}, query: { contaId: 'q' } })).toBe('q')
+describe('getContaId e isUuid', () => {
+    test('lê exclusivamente req.contaId preenchido pelo middleware JWT', () => {
+        expect(getContaId({ contaId: 'c1', body: { contaId: 'hack' }, query: { contaId: 'hack' } })).toBe('c1')
+        expect(getContaId({ body: { contaId: 'hack' }, query: { contaId: 'hack' } })).toBeNull()
     })
 
-    test('não quebra sem body', () => {
-        expect(getContaId({ query: {} })).toBeUndefined()
+    test('valida UUIDs corretamente', () => {
+        expect(isUuid('11111111-1111-4111-8111-111111111111')).toBe(true)
+        expect(isUuid('invalido')).toBe(false)
+        expect(isUuid(undefined)).toBe(false)
     })
 })

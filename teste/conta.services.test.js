@@ -1,19 +1,22 @@
 import { jest } from '@jest/globals'
 
+process.env.JWT_SECRET = 'segredo-de-teste-super-seguro-32-chars'
+
 const repo = { insertConta: jest.fn(), findContaByEmail: jest.fn() }
-jest.unstable_mockModule('../../repository/conta.repository.js', () => ({ ...repo }))
+jest.unstable_mockModule('../src/server/repository/conta.repository.js', () => ({ ...repo }))
 
-const { registerUser, authenticate } = await import('../../services/conta.services.js')
+const { registerUser, authenticate } = await import('../src/server/services/conta.services.js')
 
-const valido = { userName: 'ana', email: 'ana@x.com', senha: 'segredo123' }
+const valido = { nome: 'Ana', email: 'Ana@Exemplo.COM', senha: 'segredo123' }
 
 describe('registerUser', () => {
     test.each([
         [{ email: 'a@x.com', senha: '123456' }],
-        [{ userName: 'a', senha: '123456' }],
-        [{ userName: 'a', email: 'a@x.com' }],
-        [undefined]
-    ])('400 com campos faltando: %j', async (body) => {
+        [{ nome: 'Ana', senha: '123456' }],
+        [{ nome: 'Ana', email: 'a@x.com' }],
+        [{ nome: 'Ana', email: 'email-invalido', senha: '123456' }],
+        [undefined],
+    ])('400 com dados inválidos ou faltando: %j', async (body) => {
         await expect(registerUser(body)).rejects.toMatchObject({ status: 400 })
         expect(repo.insertConta).not.toHaveBeenCalled()
     })
@@ -23,33 +26,35 @@ describe('registerUser', () => {
         expect(repo.insertConta).not.toHaveBeenCalled()
     })
 
-    test('409 para e-mail duplicado e não insere', async () => {
+    test('409 para e-mail duplicado (case-insensitive) e não insere', async () => {
         repo.findContaByEmail.mockResolvedValue({ id: '1' })
         await expect(registerUser(valido)).rejects.toMatchObject({ status: 409 })
+        expect(repo.findContaByEmail).toHaveBeenCalledWith('ana@exemplo.com')
         expect(repo.insertConta).not.toHaveBeenCalled()
     })
 
-    test('RISCO: nunca grava a senha em texto puro (salt:hash)', async () => {
+    test('normaliza e-mail, grava hash scrypt assíncrono e já devolve { conta: { id, nome, email }, token }', async () => {
         repo.findContaByEmail.mockResolvedValue(null)
-        repo.insertConta.mockImplementation(async (d) => ({ id: '1', ...d }))
+        repo.insertConta.mockImplementation(async (d) => ({ id: 'c1', userName: d.userName, email: d.email }))
 
-        await registerUser(valido)
+        const res = await registerUser(valido)
 
         const salvo = repo.insertConta.mock.calls[0][0]
-        expect(salvo.senha).not.toBe(valido.senha)
+        expect(salvo.email).toBe('ana@exemplo.com')
         expect(salvo.senha).not.toContain(valido.senha)
-        expect(salvo.senha).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/)
+        expect(salvo.senha).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/)
+        expect(res).toEqual({
+            conta: { id: 'c1', nome: 'Ana', email: 'ana@exemplo.com' },
+            token: expect.any(String),
+        })
     })
 
-    test('RISCO: mesma senha gera hashes diferentes (salt aleatório)', async () => {
+    test('aceita userName como fallback de nome', async () => {
         repo.findContaByEmail.mockResolvedValue(null)
-        repo.insertConta.mockImplementation(async (d) => ({ id: '1', ...d }))
+        repo.insertConta.mockImplementation(async (d) => ({ id: 'c2', userName: d.userName, email: d.email }))
 
-        await registerUser(valido)
-        await registerUser({ ...valido, email: 'outro@x.com' })
-
-        const [h1, h2] = repo.insertConta.mock.calls.map((c) => c[0].senha)
-        expect(h1).not.toBe(h2)
+        const res = await registerUser({ userName: 'Beto', email: 'b@x.com', senha: 'segredo123' })
+        expect(res.conta.nome).toBe('Beto')
     })
 })
 
@@ -58,34 +63,36 @@ describe('authenticate', () => {
         repo.findContaByEmail.mockResolvedValueOnce(null)
         repo.insertConta.mockImplementation(async (d) => ({ id: 'c1', ...d }))
         await registerUser(valido)
-        return { id: 'c1', userName: 'ana', email: 'ana@x.com', senha: repo.insertConta.mock.calls[0][0].senha }
+        return {
+            id: 'c1',
+            userName: 'Ana',
+            email: 'ana@exemplo.com',
+            senha: repo.insertConta.mock.calls[0][0].senha,
+        }
     }
 
-    test('login correto devolve dados SEM o hash da senha', async () => {
+    test('login correto normaliza e-mail e devolve { conta, token } SEM hash da senha', async () => {
         const conta = await contaCadastrada()
         repo.findContaByEmail.mockResolvedValue(conta)
 
-        const r = await authenticate({ email: 'ana@x.com', senha: 'segredo123' })
+        const r = await authenticate({ email: '  ANA@exemplo.com ', senha: 'segredo123' })
 
-        expect(r).toEqual({ id: 'c1', userName: 'ana', email: 'ana@x.com' })
-        expect(r).not.toHaveProperty('senha')
+        expect(repo.findContaByEmail).toHaveBeenLastCalledWith('ana@exemplo.com')
+        expect(r).toEqual({
+            conta: { id: 'c1', nome: 'Ana', email: 'ana@exemplo.com' },
+            token: expect.any(String),
+        })
+        expect(r.conta).not.toHaveProperty('senha')
     })
 
-    test('senha errada => 401', async () => {
-        const conta = await contaCadastrada()
-        repo.findContaByEmail.mockResolvedValue(conta)
-        await expect(authenticate({ email: 'ana@x.com', senha: 'errada123' }))
-            .rejects.toMatchObject({ status: 401 })
-    })
-
-    test('RISCO: e-mail inexistente e senha errada dão a MESMA resposta (sem enumeração de usuários)', async () => {
+    test('RISCO: e-mail inexistente e senha errada dão a MESMA resposta 401', async () => {
         const conta = await contaCadastrada()
 
         repo.findContaByEmail.mockResolvedValue(null)
         const inexistente = await authenticate({ email: 'x@x.com', senha: 'qualquer1' }).catch((e) => e)
 
         repo.findContaByEmail.mockResolvedValue(conta)
-        const errada = await authenticate({ email: 'ana@x.com', senha: 'errada123' }).catch((e) => e)
+        const errada = await authenticate({ email: 'ana@exemplo.com', senha: 'errada123' }).catch((e) => e)
 
         expect(inexistente.status).toBe(401)
         expect(inexistente.status).toBe(errada.status)

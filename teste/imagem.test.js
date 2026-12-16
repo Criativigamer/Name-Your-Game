@@ -4,7 +4,7 @@ import path from 'node:path'
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), 'nyg-img-'))
 process.env.UPLOAD_DIR = tmp
-const img = await import('../../utils/imagem.js')
+const img = await import('../src/server/utils/imagem.js')
 
 afterAll(() => rm(tmp, { recursive: true, force: true }))
 
@@ -58,7 +58,7 @@ describe('salvarImagem', () => {
         await expect(img.salvarImagem(CONTA, buf)).rejects.toMatchObject({ status })
     })
 
-    test('RISCO: acima do limite => 413 (limite exato é aceito)', async () => {
+    test('RISCO: acima do limite de 2 MB => 413 (limite exato é aceito)', async () => {
         const noLimite = Buffer.concat([PNG, Buffer.alloc(img.MAX_BYTES - PNG.length)])
         await expect(img.salvarImagem(CONTA, noLimite)).resolves.toBeDefined()
         await expect(img.salvarImagem(CONTA, Buffer.concat([noLimite, Buffer.alloc(1)])))

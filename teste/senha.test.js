@@ -1,7 +1,8 @@
-import { hashSenha, verificarSenha } from '../utils/senha.js'
-import { normalizarEmail, validarCadastro, serializarConta } from '../utils/conta.js'
+import { randomBytes, scryptSync } from 'node:crypto'
+import { hashSenha, verificarSenha } from '../src/server/utils/senha.js'
+import { normalizarEmail, validarCadastro, serializarConta } from '../src/server/utils/conta.js'
 
-describe('senha (scrypt)', () => {
+describe('senha (scrypt assíncrono + compatibilidade legada)', () => {
     it('confere a senha certa e recusa a errada', async () => {
         const hash = await hashSenha('segredo123')
         expect(await verificarSenha('segredo123', hash)).toBe(true)
@@ -13,6 +14,12 @@ describe('senha (scrypt)', () => {
         expect(a.includes('segredo123')).toBe(false)
         expect(a === b).toBe(false)
         expect(a.length < 255).toBe(true)
+    })
+    it('aceita hash legado salt:hash para contas antigas', async () => {
+        const salt = randomBytes(16).toString('hex')
+        const legado = `${salt}:${scryptSync('segredo123', salt, 64).toString('hex')}`
+        expect(await verificarSenha('segredo123', legado)).toBe(true)
+        expect(await verificarSenha('errada123', legado)).toBe(false)
     })
     it('hash malformado vira false, sem lançar erro', async () => {
         expect(await verificarSenha('x', 'lixo')).toBe(false)

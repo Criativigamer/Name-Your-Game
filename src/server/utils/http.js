@@ -1,3 +1,9 @@
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(valor) {
+    return typeof valor === 'string' && UUID.test(valor)
+}
+
 // Cria um Error com status HTTP, lançado pelos services
 export function httpError(status, message) {
     return Object.assign(new Error(message), { status })
@@ -15,7 +21,7 @@ export function pick(obj = {}, keys) {
     return Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]))
 }
 
-// TEMPORÁRIO: id da conta vindo do body/query até existir middleware de autenticação
+// ID da conta autenticado pelo middleware JWT (src/server/middleware/auth.js)
 export function getContaId(req) {
     return req.contaId ?? null
 }

@@ -1,39 +1,42 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { insertConta, findContaByEmail } from '../repository/conta.repository.js'
 import { httpError } from '../utils/http.js'
 import { gerarToken } from '../utils/token.js'
+import { hashSenha, verificarSenha } from '../utils/senha.js'
+import { normalizarEmail, validarCadastro, serializarConta } from '../utils/conta.js'
 
-function hashSenha(senha) {
-    const salt = randomBytes(16).toString('hex')
-    const hash = scryptSync(senha, salt, 64).toString('hex')
-    return `${salt}:${hash}`
-}
+export async function registerUser({ nome, userName, email, senha } = {}) {
+    const nomeFinal = String(nome ?? userName ?? '').trim()
+    const emailNormalizado = normalizarEmail(email)
 
-function verificarSenha(senha, armazenada) {
-    const [salt, hash] = armazenada.split(':')
-    const teste = scryptSync(senha, salt, 64)
-    return timingSafeEqual(teste, Buffer.from(hash, 'hex'))
-}
+    const erroValidacao = validarCadastro({ nome: nomeFinal, email: emailNormalizado, senha })
+    if (erroValidacao) throw httpError(400, erroValidacao)
 
-export async function registerUser({ userName, email, senha } = {}) {
-    if (!userName || !email || !senha) throw httpError(400, 'userName, email e senha são obrigatórios')
-    if (senha.length < 6) throw httpError(400, 'A senha precisa ter ao menos 6 caracteres')
+    const existente = await findContaByEmail(emailNormalizado)
+    if (existente) throw httpError(409, 'E-mail já cadastrado.')
 
-    const existente = await findContaByEmail(email)
-    if (existente) throw httpError(409, 'E-mail já cadastrado')
+    const nova = await insertConta({
+        userName: nomeFinal,
+        email: emailNormalizado,
+        senha: await hashSenha(senha),
+    })
 
-    const nova = await insertConta({ userName, email, senha: hashSenha(senha) })
-    return { id: nova.id, userName: nova.userName, email: nova.email }
+    return {
+        conta: serializarConta(nova),
+        token: gerarToken(nova.id),
+    }
 }
 
 export async function authenticate({ email, senha } = {}) {
-    if (!email || !senha) throw httpError(400, 'email e senha são obrigatórios')
+    const emailNormalizado = normalizarEmail(email)
+    if (!emailNormalizado || !senha) throw httpError(400, 'E-mail e senha são obrigatórios.')
 
-    const conta = await findContaByEmail(email)
-    if (!conta || !verificarSenha(senha, conta.senha)) throw httpError(401, 'Credenciais inválidas')
+    const conta = await findContaByEmail(emailNormalizado)
+    if (!conta || !(await verificarSenha(senha, conta.senha))) {
+        throw httpError(401, 'Credenciais inválidas.')
+    }
 
     return {
-        conta: { id: conta.id, userName: conta.userName, email: conta.email },
+        conta: serializarConta(conta),
         token: gerarToken(conta.id),
     }
 }
