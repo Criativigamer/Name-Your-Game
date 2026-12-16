@@ -36,12 +36,14 @@ const opcoesEstatico = {
 app.use('/uploads', express.static(UPLOAD_DIR, opcoesEstatico))
 app.use('/assets', express.static(ASSETS_DIR, opcoesEstatico))
 
+// Rotas públicas
 app.use('/conta', contaRouter)
-app.use('/run', autenticar)   // antes do router
-app.use('/run', runRouter)
-app.use('/enemy', enemyRouter)
-app.use('/personagem', personagemRouter)
-app.use('/skill', skillRouter)
+
+// Rotas autenticadas (JWT Bearer obrigatório — RF005)
+app.use('/run', autenticar, runRouter)
+app.use('/personagens', autenticar, personagemRouter)
+app.use('/skills', autenticar, skillRouter)
+app.use('/enemies', autenticar, enemyRouter)
 
 app.use((req, res) => res.status(404).json({ erro: 'Rota não encontrada' }))
 

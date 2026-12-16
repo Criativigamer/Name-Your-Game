@@ -1,19 +1,12 @@
-import { eq, and, inArray } from 'drizzle-orm'
+import { eq, and, desc, inArray, sql } from 'drizzle-orm'
 import { db } from '../../database/db.js'
 import { run } from '../../database/schema/run.js'
 import { personagem } from '../../database/schema/personagem.js'
 import { inimigo } from '../../database/schema/inimigo.js'
 import { skill } from '../../database/schema/skill.js'
 
-export async function insertRun(data) {
-    const [row] = await db.insert(run).values(data).returning()
-    return row
-}
-
 /**
- * UC004 — grava run, personagens, inimigos e skills de uma vez (atômico via batch).
- * A ordem importa: as FKs exigem run → personagens/inimigos → skills.
- * Retorna a run criada.
+ * UC004 — grava run, personagens, inimigos e skills atomicamente via transação.
  */
 export async function insertRunCompleta({ run: dadosRun, personagens, inimigos, skills }) {
     return db.transaction(async (tx) => {
@@ -25,73 +18,22 @@ export async function insertRunCompleta({ run: dadosRun, personagens, inimigos, 
     })
 }
 
-export async function insertPersonagens(lista) {
-    return db.insert(personagem).values(lista).returning()
+export async function findRunsByConta(contaId, executor = db) {
+    return executor
+        .select()
+        .from(run)
+        .where(eq(run.conta_id, contaId))
+        .orderBy(desc(run.iniciadaEM), desc(run.id))
 }
 
-export async function insertSkills(lista) {
-    return db.insert(skill).values(lista).returning()
-}
-
-export async function findRunsByConta(contaId) {
-    return db.select().from(run).where(eq(run.conta_id, contaId))
-}
-
-export async function findRunById(id) {
-    const [row] = await db.select().from(run).where(eq(run.id, id)).limit(1)
-    return row ?? null
-}
-
-export async function updateRunById(id, data) {
-    const [row] = await db.update(run).set(data).where(eq(run.id, id)).returning()
-    return row
-}
-
-export async function updatePersonagemStats(id, { hp, mp }) {
-    await db.update(personagem).set({ hp, mp }).where(eq(personagem.id, id))
-}
-
-// ordenado por id para a ordem de turno ser determinística
-export async function findPersonagensByRun(runId) {
-    return db.select().from(personagem).where(eq(personagem.run_id, runId)).orderBy(personagem.id)
-}
-
-export async function findInimigosByRun(runId) {
-    return db.select().from(inimigo).where(eq(inimigo.run_id, runId)).orderBy(inimigo.id)
-}
-
-// Todas as imagens enviadas na run (para apagar os arquivos no reset)
-export async function findImagensByRun(runId) {
-    const pIds = db.select({ id: personagem.id }).from(personagem).where(eq(personagem.run_id, runId))
-    const iIds = db.select({ id: inimigo.id }).from(inimigo).where(eq(inimigo.run_id, runId))
-    const listas = await Promise.all([
-        db.select({ img: personagem.img }).from(personagem).where(eq(personagem.run_id, runId)),
-        db.select({ img: inimigo.img }).from(inimigo).where(eq(inimigo.run_id, runId)),
-        db.select({ img: skill.img }).from(skill).where(inArray(skill.personagem_id, pIds)),
-        db.select({ img: skill.img }).from(skill).where(inArray(skill.inimigo_id, iIds))
-    ])
-    return listas.flat().map((r) => r.img).filter(Boolean)
-}
-
-// UC006: inimigos somem; personagens e skills voltam ao nome/imagem padrão (atômico via batch)
-export async function resetRunData(runId) {
-    const pIds = db.select({ id: personagem.id }).from(personagem).where(eq(personagem.run_id, runId))
-    const iIds = db.select({ id: inimigo.id }).from(inimigo).where(eq(inimigo.run_id, runId))
-    const padrao = { nome: null, img: null, personalizado: false }
-
-    await db.batch([
-        db.delete(skill).where(inArray(skill.inimigo_id, iIds)),
-        db.delete(inimigo).where(eq(inimigo.run_id, runId)),
-        db.update(skill).set(padrao).where(inArray(skill.personagem_id, pIds)),
-        db.update(personagem).set(padrao).where(eq(personagem.run_id, runId)),
-        db.update(run).set({ status: 'resetada', turnoAtual: 0 }).where(eq(run.id, runId))
-    ])
+export async function buscarRunPorId(runId, executor = db) {
+    const [linha] = await executor.select().from(run).where(eq(run.id, runId)).limit(1)
+    return linha ?? null
 }
 
 /**
- * Busca a run SOMENTE se pertencer à conta (RF005: nada vaza entre contas).
- * travar: true faz SELECT ... FOR UPDATE, então duas jogadas simultâneas da mesma
- * run (duas abas) são executadas uma depois da outra, nunca ao mesmo tempo.
+ * Busca a run SOMENTE se pertencer à conta (RF005).
+ * travar: true faz SELECT ... FOR UPDATE para serializar jogadas concorrentes.
  */
 export async function buscarRunDaConta(runId, contaId, { executor = db, travar = false } = {}) {
     let consulta = executor
@@ -103,13 +45,112 @@ export async function buscarRunDaConta(runId, contaId, { executor = db, travar =
     return linha ?? null
 }
 
-/** Busca a run pelo id, sem checar a conta (use só depois de já ter autorizado). */
-export async function buscarRunPorId(runId, executor = db) {
-    const [linha] = await executor.select().from(run).where(eq(run.id, runId))
-    return linha ?? null
+export async function updateRunById(id, data, executor = db) {
+    const [row] = await executor.update(run).set(data).where(eq(run.id, id)).returning()
+    return row ?? null
 }
 
-/** Grava o novo contador de turno da run. */
 export async function atualizarTurno(runId, turnoAtual, executor = db) {
     await executor.update(run).set({ turnoAtual }).where(eq(run.id, runId))
+}
+
+/** Coleta todas as URLs de imagens enviadas na run (personagens, inimigos e skills). */
+export async function findImagensByRun(runId, executor = db) {
+    const personagensRows = await executor
+        .select({
+            id: personagem.id,
+            img_idle: personagem.img_idle,
+            img_act: personagem.img_act,
+            img_down: personagem.img_down,
+        })
+        .from(personagem)
+        .where(eq(personagem.run_id, runId))
+
+    const inimigosRows = await executor
+        .select({
+            id: inimigo.id,
+            img_idle: inimigo.img_idle,
+            img_act: inimigo.img_act,
+        })
+        .from(inimigo)
+        .where(eq(inimigo.run_id, runId))
+
+    const pIds = personagensRows.map((r) => r.id)
+    const iIds = inimigosRows.map((r) => r.id)
+
+    const [skillsP, skillsI] = await Promise.all([
+        pIds.length > 0
+            ? executor.select({ img: skill.img }).from(skill).where(inArray(skill.personagem_id, pIds))
+            : [],
+        iIds.length > 0
+            ? executor.select({ img: skill.img }).from(skill).where(inArray(skill.inimigo_id, iIds))
+            : [],
+    ])
+
+    return [
+        ...personagensRows.flatMap((p) => [p.img_idle, p.img_act, p.img_down]),
+        ...inimigosRows.flatMap((i) => [i.img_idle, i.img_act]),
+        ...skillsP.map((s) => s.img),
+        ...skillsI.map((s) => s.img),
+    ].filter(Boolean)
+}
+
+/**
+ * UC006 — reseta uploads, restaura HP/MP máximos dos personagens,
+ * recria o inimigo da onda 0 no padrão e marca a run como resetada (turno 0).
+ */
+export async function resetRunData(runId, { inimigoInicial, skillsInimigoInicial } = {}) {
+    return db.transaction(async (tx) => {
+        const pRows = await tx
+            .select({ id: personagem.id })
+            .from(personagem)
+            .where(eq(personagem.run_id, runId))
+        const iRows = await tx
+            .select({ id: inimigo.id })
+            .from(inimigo)
+            .where(eq(inimigo.run_id, runId))
+
+        const pIds = pRows.map((r) => r.id)
+        const iIds = iRows.map((r) => r.id)
+
+        if (iIds.length > 0) {
+            await tx.delete(skill).where(inArray(skill.inimigo_id, iIds))
+            await tx.delete(inimigo).where(eq(inimigo.run_id, runId))
+        }
+
+        if (pIds.length > 0) {
+            await tx
+                .update(skill)
+                .set({ nome: null, img: null, personalizado: false })
+                .where(inArray(skill.personagem_id, pIds))
+        }
+
+        await tx
+            .update(personagem)
+            .set({
+                nome: null,
+                img_idle: null,
+                img_act: null,
+                img_down: null,
+                personalizado: false,
+                hp: sql`${personagem.hpMax}`,
+                mp: sql`${personagem.mpMax}`,
+            })
+            .where(eq(personagem.run_id, runId))
+
+        if (inimigoInicial) {
+            await tx.insert(inimigo).values(inimigoInicial)
+            if (skillsInimigoInicial?.length > 0) {
+                await tx.insert(skill).values(skillsInimigoInicial)
+            }
+        }
+
+        const [atualizada] = await tx
+            .update(run)
+            .set({ status: 'resetada', turnoAtual: 0 })
+            .where(eq(run.id, runId))
+            .returning()
+
+        return atualizada
+    })
 }

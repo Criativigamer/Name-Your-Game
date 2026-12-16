@@ -1,12 +1,17 @@
 import express from 'express'
-import { createEnemy, listEnemies, updateAparencia, enemyAct } from '../controller/enemy.controller.js'
-import { uploadImagem } from '../utils/uploadImagem.js'
+import {
+    queryEnemies,
+    listEnemies,
+    createEnemy,
+    updateAparencia,
+} from '../controller/enemy.controller.js'
+import { uploadInimigo } from '../utils/uploadImagem.js'
 
 const enemyRouter = express.Router()
 
-enemyRouter.post('/', createEnemy)
+enemyRouter.get('/', queryEnemies)
 enemyRouter.get('/run/:runId', listEnemies)
-enemyRouter.put('/:id/aparencia', uploadImagem, updateAparencia)
-enemyRouter.post('/:id/act', enemyAct)
+enemyRouter.post('/', uploadInimigo, createEnemy)
+enemyRouter.patch('/:id', uploadInimigo, updateAparencia)
 
 export default enemyRouter
