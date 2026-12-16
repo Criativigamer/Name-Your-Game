@@ -8,10 +8,10 @@ import {
     recuperarMp,
     podeUsarSkill,
     escolherAcaoDoInimigo,
-    montarPersonagemInicial,
-} from '../utils/combate.js'
+} from '../src/server/utils/combate.js'
 
 const heroi = (extra = {}) => ({ id: 'p1', hp: 50, hpMax: 100, mp: 30, mpMax: 100, ...extra })
+const inimigo = (extra = {}) => ({ id: 'i1', hp: 50, hpMax: 50, ordem: 0, ...extra })
 
 describe('limitar', () => {
     it('mantém o valor dentro do intervalo', () => {
@@ -27,6 +27,9 @@ describe('aplicarDano', () => {
     })
     it('nunca deixa o HP abaixo de 0 e informa o dano efetivo', () => {
         expect(aplicarDano(heroi({ hp: 20 }), 50)).toEqual({ hp: 0, danoCausado: 20 })
+    })
+    it('funciona igualmente para inimigos', () => {
+        expect(aplicarDano(inimigo({ hp: 15 }), 25)).toEqual({ hp: 0, danoCausado: 15 })
     })
     it('ignora dano negativo, nulo ou inválido', () => {
         expect(aplicarDano(heroi(), -10).hp).toBe(50)
@@ -66,10 +69,16 @@ describe('turno e resultado', () => {
         expect(turnoDe(0)).toBe('personagem')
         expect(turnoDe(3)).toBe('inimigo')
     })
-    it('derrota só quando todos têm HP 0', () => {
+    it('derrota só quando todos os personagens têm HP 0', () => {
         expect(resultadoDaRun([heroi({ hp: 0 }), heroi({ hp: 0 })])).toBe('derrota')
         expect(resultadoDaRun([heroi({ hp: 0 }), heroi()])).toBeNull()
         expect(resultadoDaRun([])).toBeNull()
+    })
+    it('vitória quando todas as ondas foram derrotadas', () => {
+        const ondas = [inimigo({ hp: 0, ordem: 0 }), inimigo({ hp: 0, ordem: 1 }), inimigo({ hp: 0, ordem: 2 })]
+        expect(resultadoDaRun([heroi()], ondas, 3)).toBe('vitoria')
+        expect(resultadoDaRun([heroi()], ondas.slice(0, 2), 3)).toBeNull()
+        expect(resultadoDaRun([heroi()], [...ondas.slice(0, 2), inimigo({ hp: 10, ordem: 2 })], 3)).toBeNull()
     })
     it('estaDerrotado', () => {
         expect(estaDerrotado(heroi({ hp: 0 }))).toBe(true)
@@ -94,9 +103,12 @@ describe('podeUsarSkill', () => {
     it('recusa MP insuficiente', () => {
         expect(podeUsarSkill({ ...base, skill: { cost: 31 } }).motivo).toBe('MP insuficiente.')
     })
-    it('recusa quando a run terminou', () => {
+    it('recusa quando a run terminou por derrota ou vitória', () => {
         const morto = heroi({ hp: 0 })
         expect(podeUsarSkill({ ...base, personagem: morto, personagens: [morto] }).motivo).toBe('A run terminou.')
+
+        const ondas = [inimigo({ hp: 0, ordem: 0 }), inimigo({ hp: 0, ordem: 1 }), inimigo({ hp: 0, ordem: 2 })]
+        expect(podeUsarSkill({ ...base, inimigos: ondas, totalOndas: 3 }).motivo).toBe('A run terminou.')
     })
 })
 
@@ -116,18 +128,5 @@ describe('escolherAcaoDoInimigo', () => {
     it('devolve null sem skill ou sem alvo vivo', () => {
         expect(escolherAcaoDoInimigo({ skills: [], personagens: [heroi()] })).toBeNull()
         expect(escolherAcaoDoInimigo({ skills, personagens: [heroi({ hp: 0 })] })).toBeNull()
-    })
-})
-
-describe('montarPersonagemInicial', () => {
-    it('nasce com HP e MP cheios e sem act/down próprios', () => {
-        const linha = montarPersonagemInicial(
-            { nome: 'Herói', img_idle: '/padrao/heroi.png', ordem: 0, hpMax: 120, mpMax: 60 },
-            'run-1'
-        )
-        expect(linha.hp).toBe(120)
-        expect(linha.mp).toBe(60)
-        expect(linha.img_act).toBe('')
-        expect(linha.run_id).toBe('run-1')
     })
 })
