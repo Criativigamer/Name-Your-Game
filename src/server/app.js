@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import contaRouter from './routes/conta.routes.js'
@@ -9,23 +11,30 @@ import skillRouter from './routes/skill.routes.js'
 import { UPLOAD_DIR } from './utils/imagem.js'
 import { autenticar } from './middleware/auth.js'
 
+const ASSETS_DIR = path.resolve(fileURLToPath(new URL('../../assets', import.meta.url)))
+const origensPermitidas = (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+
 const app = express()
 
 app.disable('x-powered-by')
 app.use(express.json())
 app.use(cors({
-    origin: 'http://localhost:3000', // a origem exata do front
-    credentials: true,               // o front usa credentials: "include"
+    origin: origensPermitidas.length === 1 ? origensPermitidas[0] : origensPermitidas,
+    credentials: true,
 }))
 
-
-
-// imagens enviadas pelos jogadores (nomes aleatórios; sem listagem de diretório)
-app.use('/uploads', express.static(UPLOAD_DIR, {
+const opcoesEstatico = {
     dotfiles: 'deny',
     index: false,
     setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff')
-}))
+}
+
+// imagens enviadas pelos jogadores e assets padrão do catálogo (sem listagem de diretório)
+app.use('/uploads', express.static(UPLOAD_DIR, opcoesEstatico))
+app.use('/assets', express.static(ASSETS_DIR, opcoesEstatico))
 
 app.use('/conta', contaRouter)
 app.use('/run', autenticar)   // antes do router

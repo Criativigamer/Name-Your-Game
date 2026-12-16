@@ -1,9 +1,12 @@
-// Make sure to install the '@neondatabase/serverless' package 
-import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
-import "dotenv/config"
+import { Pool } from '@neondatabase/serverless'
+import { drizzle } from 'drizzle-orm/neon-serverless'
+import 'dotenv/config'
 
-if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL não definida no .env')
+const url = process.env.DATABASE_URL
 
-const sql = neon(process.env.DATABASE_URL);
-export const db = drizzle({ client: sql });
+if (!url && process.env.NODE_ENV !== 'test') {
+    throw new Error('DATABASE_URL não definida no .env')
+}
+
+export const pool = url ? new Pool({ connectionString: url }) : null
+export const db = pool ? drizzle({ client: pool }) : null

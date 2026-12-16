@@ -3,7 +3,6 @@ import { sendError, getContaId } from '../utils/http.js'
 
 export async function startRun(req, res) {
     try {
-        console.log('contaId:', getContaId(req), '| auth:', req.headers.authorization?.slice(0, 20))
         return res.status(201).json(await service.createRun(getContaId(req)))
     } catch (err) { return sendError(res, err) }
 }

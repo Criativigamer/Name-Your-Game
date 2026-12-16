@@ -3,19 +3,17 @@ import { sendError } from '../utils/http.js'
 
 export async function createUser(req, res) {
     try {
-        const conta = await registerUser(req.body)
-        console.log('body:', req.body, '| content-type:', req.headers['content-type'])
-        return res.status(201).json(conta)
+        const resultado = await registerUser(req.body)
+        return res.status(201).json(resultado)
     } catch (err) {
-        console.log('body:', req.body, '| content-type:', req.headers['content-type'])
         return sendError(res, err)
     }
 }
 
 export async function signIn(req, res) {
     try {
-        const conta = await authenticate(req.body)
-        return res.status(200).json(conta)
+        const resultado = await authenticate(req.body)
+        return res.status(200).json(resultado)
     } catch (err) {
         return sendError(res, err)
     }

@@ -18,13 +18,32 @@ export async function hashSenha(senha) {
 
 /**
  * Confere uma senha digitada contra o hash salvo.
+ * Aceita o formato atual ("scrypt$<salt>$<hash>") e, por compatibilidade,
+ * o formato legado ("<saltHex>:<hashHex>").
  * Compara em tempo constante (timingSafeEqual) e devolve false, sem lançar erro,
  * se o hash guardado estiver malformado.
  */
 export async function verificarSenha(senha, hashSalvo) {
-    const [algoritmo, saltHex, chaveHex] = String(hashSalvo ?? '').split('$')
-    if (algoritmo !== 'scrypt' || !saltHex || !chaveHex) return false
+    const texto = String(hashSalvo ?? '')
+    let salt
+    let chaveHex
+
+    if (texto.startsWith('scrypt$')) {
+        const [algoritmo, saltHex, hashHex] = texto.split('$')
+        if (algoritmo !== 'scrypt' || !saltHex || !hashHex) return false
+        salt = Buffer.from(saltHex, 'hex')
+        chaveHex = hashHex
+    } else if (texto.includes(':')) {
+        const [saltStr, hashHex] = texto.split(':')
+        if (!saltStr || !hashHex) return false
+        salt = saltStr
+        chaveHex = hashHex
+    } else {
+        return false
+    }
+
     const esperada = Buffer.from(chaveHex, 'hex')
-    const calculada = await scryptAsync(senha, Buffer.from(saltHex, 'hex'), esperada.length)
-    return timingSafeEqual(calculada, esperada)
+    if (esperada.length === 0) return false
+    const calculada = await scryptAsync(senha, salt, esperada.length)
+    return calculada.length === esperada.length && timingSafeEqual(calculada, esperada)
 }

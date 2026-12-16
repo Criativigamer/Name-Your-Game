@@ -16,13 +16,13 @@ export async function insertRun(data) {
  * Retorna a run criada.
  */
 export async function insertRunCompleta({ run: dadosRun, personagens, inimigos, skills }) {
-    const [[novaRun]] = await db.batch([
-        db.insert(run).values(dadosRun).returning(),
-        db.insert(personagem).values(personagens),
-        db.insert(inimigo).values(inimigos),
-        db.insert(skill).values(skills),
-    ])
-    return novaRun
+    return db.transaction(async (tx) => {
+        const [novaRun] = await tx.insert(run).values(dadosRun).returning()
+        if (personagens.length > 0) await tx.insert(personagem).values(personagens)
+        if (inimigos.length > 0) await tx.insert(inimigo).values(inimigos)
+        if (skills.length > 0) await tx.insert(skill).values(skills)
+        return novaRun
+    })
 }
 
 export async function insertPersonagens(lista) {
